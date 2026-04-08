@@ -1,0 +1,176 @@
+---
+title: "Deployment"
+description: "Host Agent Wallie on Heroku for continuous 24/7 operation"
+---
+
+Running `python3 wallie.py` locally works, but the bot stops the moment you close your terminal. To keep Wallie delivering your daily digest at 12:00 noon without your machine being on, you need to deploy it to a server.
+
+<Tabs>
+  <Tab title="Heroku">
+
+    ## Why Heroku
+
+    Heroku is a cloud platform that runs your app in a container called a dyno. Once deployed, Wallie runs continuously without any intervention. Heroku's free tier is enough to get started.
+
+    ## Procfile
+
+    The repository already includes a `Procfile` that tells Heroku how to start the bot:
+
+    ```
+    wallie: python3 wallie.py
+    ```
+
+    This defines a worker process named `wallie` that runs `python3 wallie.py`. Heroku reads this file automatically on deploy.
+
+    ## Deploy to Heroku
+
+    <Steps>
+      <Step title="Install the Heroku CLI">
+        Download and install the [Heroku CLI](https://devcenter.heroku.com/articles/heroku-cli) for your operating system.
+
+        Verify the installation:
+
+        ```bash
+        heroku --version
+        ```
+      </Step>
+
+      <Step title="Log in to Heroku">
+        Authenticate the CLI with your Heroku account:
+
+        ```bash
+        heroku login
+        ```
+
+        This opens a browser window to complete authentication.
+      </Step>
+
+      <Step title="Create a new Heroku app">
+        From inside the cloned repository directory, create a new app:
+
+        ```bash
+        heroku create your-app-name
+        ```
+
+        Replace `your-app-name` with a unique name. Heroku will also add a `heroku` Git remote to your repository automatically.
+      </Step>
+
+      <Step title="Set environment variables">
+        Instead of hardcoding credentials in `wallie.py`, set them as Heroku config vars. This keeps secrets out of your source code.
+
+        ```bash
+        heroku config:set BOT_TOKEN=your_telegram_bot_token
+        heroku config:set CHAT_ID=your_telegram_chat_id
+        heroku config:set TWILIO_ACCOUNT_SID=your_account_sid
+        heroku config:set TWILIO_AUTH_TOKEN=your_auth_token
+        ```
+
+        Then update `wallie.py` to read from environment variables:
+
+        ```python
+        import os
+
+        bot_token = os.environ.get('BOT_TOKEN')
+        chat_id = os.environ.get('CHAT_ID')
+        account_sid = os.environ.get('TWILIO_ACCOUNT_SID')
+        auth_token = os.environ.get('TWILIO_AUTH_TOKEN')
+        ```
+
+        <Warning>
+          Never push hardcoded tokens to a remote repository. Setting credentials as environment variables is the correct approach for any deployment — Heroku or otherwise.
+        </Warning>
+      </Step>
+
+      <Step title="Push to Heroku">
+        Deploy the code by pushing to the `heroku` remote:
+
+        ```bash
+        git add .
+        git commit -m "Configure for Heroku deployment"
+        git push heroku main
+        ```
+
+        Heroku will detect the `requirements.txt` file, install all dependencies, and start the `wallie` worker process defined in the `Procfile`.
+
+        Confirm the worker is running:
+
+        ```bash
+        heroku ps
+        ```
+
+        You should see `wallie.1: up`.
+      </Step>
+    </Steps>
+
+    <Note>
+      Heroku's free dynos sleep after 30 minutes of inactivity. For a bot that relies on scheduled background jobs, consider upgrading to a Hobby dyno ($7/month) so the process stays alive and your 12:00 noon delivery is never missed.
+    </Note>
+
+    ### View logs
+
+    To inspect the running bot or debug issues:
+
+    ```bash
+    heroku logs --tail
+    ```
+
+  </Tab>
+  <Tab title="Local machine">
+
+    ## Running locally
+
+    If you just want to run Wallie without a cloud deployment, you can keep it running in a terminal session:
+
+    ```bash
+    python3 wallie.py
+    ```
+
+    The bot stays active as long as the terminal remains open. It will poll for Telegram commands and fire the 12:00 noon scrape job as scheduled.
+
+    ### Keep it alive in the background
+
+    To run Wallie in the background on macOS or Linux without keeping a terminal open, use `nohup`:
+
+    ```bash
+    nohup python3 wallie.py &
+    ```
+
+    Logs are written to `nohup.out`. To stop the process:
+
+    ```bash
+    pkill -f wallie.py
+    ```
+
+    <Note>
+      Running locally means the bot stops if your machine restarts or goes to sleep. For a reliable 24/7 setup, use Heroku or any VPS (such as a DigitalOcean Droplet or AWS EC2 instance) with Python 3.7+ installed.
+    </Note>
+
+  </Tab>
+</Tabs>
+
+## Running on any VPS
+
+Heroku is the fastest path to deployment, but Agent Wallie runs on any server with Python 3.7+. SSH into your VPS, clone the repository, install dependencies, set your credentials as environment variables, and run:
+
+```bash
+python3 wallie.py
+```
+
+Use a process manager like [supervisord](http://supervisord.org/) or [systemd](https://systemd.io/) to restart the bot automatically if it crashes or the server reboots.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Telegram configuration" icon="paper-plane" href="/configuration/telegram-bot">
+    Set up your bot token and chat ID
+  </Card>
+  <Card title="WhatsApp configuration" icon="message" href="/configuration/whatsapp-twilio">
+    Enable WhatsApp delivery via Twilio
+  </Card>
+  <Card title="Bot commands" icon="terminal" href="/reference/commands">
+    Full reference for all Telegram commands
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/reference/troubleshooting">
+    Diagnose and fix common issues
+  </Card>
+</CardGroup>

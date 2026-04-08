@@ -1,0 +1,72 @@
+{
+  "projectType": "general",
+  "projectName": "Agent Wallie",
+  "projectDescription": "A Telegram bot that scrapes Hacker News for articles matching your interests, summarizes their content using NLP, and delivers personalized tech news digests via Telegram and WhatsApp.",
+  "theme": "almond",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "deployment"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/telegram-bot",
+              "configuration/whatsapp-twilio",
+              "configuration/preferences"
+            ]
+          },
+          {
+            "group": "How It Works",
+            "pages": [
+              "how-it-works/scraping",
+              "how-it-works/summarization",
+              "how-it-works/scheduling"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/commands",
+              "reference/modules",
+              "reference/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Scrapes Hacker News for recent articles and news",
+    "Filters articles by user-defined interest keywords using NLP",
+    "Summarizes article content using frequency-based NLP extraction",
+    "Delivers personalized news digests via Telegram bot",
+    "Sends WhatsApp notifications via Twilio sandbox",
+    "Scheduled daily news delivery at configurable times",
+    "Interactive Telegram commands to manage topic preferences",
+    "Background job scheduling with threading"
+  ],
+  "publicApiSurface": [
+    "/start - Welcome message and default preferences",
+    "/help - List all available bot commands",
+    "/add - Add topics to preference list via keyboard",
+    "/remove - Remove topics from preference list",
+    "/interests - Display current preference list",
+    "Cleanser(buzz_words).gather_info() - Scrape and filter articles",
+    "Cleanser.get_keywords(url) - Extract NLP keywords from article URL",
+    "summarizer(url) - Summarize article content from URL",
+    "post_news.whatsapp(client, message) - Send WhatsApp message via Twilio",
+    "run_continuously(interval) - Start background scheduler thread"
+  ]
+}

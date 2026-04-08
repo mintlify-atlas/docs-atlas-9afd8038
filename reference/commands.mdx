@@ -1,0 +1,142 @@
+---
+title: "Bot commands"
+description: "Complete reference for all Agent Wallie Telegram commands."
+---
+
+Agent Wallie responds to five Telegram commands. Use `/start` to introduce yourself to the bot, then `/add` to build your preference list before your first noon delivery.
+
+## Command overview
+
+| Command | Description |
+|---------|-------------|
+| `/start` | Greets you and introduces the bot with default preferences |
+| `/help` | Lists all available commands with short descriptions |
+| `/add` | Opens a topic keyboard to add items to your preference list |
+| `/remove` | Opens a keyboard to remove one item from your preference list |
+| `/interests` | Displays your full preference list as a numbered list |
+
+---
+
+## `/start`
+
+Greets you by your Telegram username (or first name if you have no username) and introduces the bot as **Walterbot**. It explains the four default topic areas and tells you how to use `/add`, `/remove`, and `/help`.
+
+**Response:**
+
+```
+Hello <username>.
+My name is Walterbot 😊, my job is to update you on recent findings in these fields by default everyday at 12noon;
+
+1. Computing & IT
+2. Mathematics
+3. Physics
+4. AI and Machine Learning
+
+Type '/add' to tailor this list to your preference, or '/remove' to take out fields you're not interested in...
+
+Type '/help' to view all commands
+```
+
+<Note>
+  The greeting uses your Telegram `username` if set, and falls back to `first_name` if not.
+</Note>
+
+---
+
+## `/help`
+
+Lists all available commands and a one-line description for each.
+
+**Response:**
+
+```
+All bot commands:
+
+/add - add to my preference list.
+/interests - show all preferences I'm interested in.
+/remove - remove an item from my preference list.
+```
+
+---
+
+## `/add`
+
+Opens a reply keyboard with all available topics. Select any topic to append it to your preference list. The keyboard remains visible until you choose an item or dismiss it.
+
+**Available topics:**
+
+| | |
+|--|--|
+| Quantum Computing | Artificial Intelligence |
+| Engineering and Robotics | Software Engineering |
+| Space Exploration | Cloud Computing |
+| Machine Learning | Data Science |
+| Cybersecurity | Data Mining |
+| Physics | Google |
+| Flutter | Web Development |
+| Stocks | High Frequency Trading |
+| Python | Competitive Programming |
+
+**Response on success:**
+
+```
+Added 'Python' Successfully...
+```
+
+**Response if topic already in list:**
+
+```
+Sorry, 'Python' already in your list of preferences. Please choose another.
+```
+
+<Tip>
+  You can call `/add` multiple times to build up a longer preference list. Each call opens the keyboard again so you can add one topic at a time.
+</Tip>
+
+---
+
+## `/remove`
+
+Opens a reply keyboard populated with your current preferences. Select one to remove it.
+
+**Response on success:**
+
+```
+Removed 'Python' successfully
+```
+
+**Edge case — empty list:**
+
+If your preference list is empty, no keyboard is shown. Instead you receive:
+
+```
+List is Empty...
+
+Type '/add' to update your preference list.
+```
+
+<Warning>
+  Removing all topics means no articles will be delivered. Use `/interests` to check your current list before removing items.
+</Warning>
+
+---
+
+## `/interests`
+
+Displays your full preference list as a numbered sequence, followed by a prompt to use `/remove`.
+
+**Example response:**
+
+```
+1. Computing
+2. Artificial Intelligence
+3. Mathematics
+4. Physics
+5. Machine Learning
+
+Type '/remove' to remove any item you're not interested in.
+```
+
+<Note>
+  The list reflects the current in-memory state. If you restart `wallie.py`, preferences reset to the defaults: `Computing`, `Artificial Intelligence`, `Mathematics`, `Physics`, `Machine Learning`.
+</Note>

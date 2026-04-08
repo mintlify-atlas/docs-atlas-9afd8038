@@ -1,80 +1,141 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get Agent Wallie running in under 5 minutes"
 ---
 
-## Get started in three steps
+This guide walks you through cloning the repository, installing dependencies, and starting Agent Wallie on your local machine.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, make sure you have:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+- **Python 3.7 or higher** — check with `python3 --version`
+- **pip** — check with `pip --version`
+- A **Telegram bot token** from BotFather
 
-### Step 2: Deploy your changes
+<Note>
+  To get a Telegram bot token, open Telegram and message [@BotFather](https://t.me/BotFather). Send `/newbot`, follow the prompts to name your bot, and copy the token it gives you.
+</Note>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+## Setup
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Steps>
+  <Step title="Clone the repository">
+    Clone the Agent Wallie repository from GitHub:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    git clone https://github.com/Gaius-1/Agent-Wallie
+    cd Agent-Wallie
+    ```
+  </Step>
 
-### Step 3: Go live
+  <Step title="Create and activate a virtual environment">
+    Create an isolated Python environment for the project:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Tabs>
+      <Tab title="macOS / Linux">
+        ```bash
+        python3 -m venv venv
+        source venv/bin/activate
+        ```
+      </Tab>
+      <Tab title="Windows">
+        ```bash
+        python3 -m venv venv
+        venv\Scripts\activate.bat
+        ```
+      </Tab>
+    </Tabs>
+
+    Your prompt will change to show `(venv)` when the environment is active.
+  </Step>
+
+  <Step title="Install dependencies">
+    Install all required packages from `requirements.txt`:
+
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+    This installs the following packages:
+
+    | Package | Version | Purpose |
+    |---------|---------|---------|
+    | `newspaper3k` | 0.2.8 | Article downloading and parsing |
+    | `schedule` | 1.1.0 | Daily job scheduling |
+    | `requests` | 2.31.0 | HTTP requests |
+    | `beautifulsoup4` | 4.9.3 | HTML scraping from Hacker News |
+    | `nltk` | 3.5 | Natural language processing for summaries |
+    | `pyTelegramBotAPI` | 3.7.7 | Telegram bot API wrapper |
+    | `twilio` | 6.57.0 | WhatsApp delivery via Twilio sandbox |
+  </Step>
+
+  <Step title="Configure your credentials in wallie.py">
+    Open `wallie.py` and replace the placeholder credentials with your own:
+
+    ```python
+    # bot validation keys
+    bot_token = 'YOUR_TELEGRAM_BOT_TOKEN'
+    bot = telebot.TeleBot(token=bot_token)
+    chat_id = 'YOUR_TELEGRAM_CHAT_ID'
+
+    # client credentials are read from TWILIO_ACCOUNT_SID and AUTH_TOKEN
+    # check your twilio dashboard
+    account_sid = 'YOUR_TWILIO_ACCOUNT_SID'
+    auth_token = 'YOUR_TWILIO_AUTH_TOKEN'
+    client = Client(account_sid, auth_token)
+    ```
+
+    - **`bot_token`** — the token from BotFather
+    - **`chat_id`** — your Telegram user ID (send a message to [@userinfobot](https://t.me/userinfobot) to find it)
+    - **`account_sid`** and **`auth_token`** — from your [Twilio dashboard](https://www.twilio.com/console) (only needed for WhatsApp delivery)
+
+    <Warning>
+      Never commit your credentials to version control. Add `wallie.py` to `.gitignore`, or better yet, move credentials to environment variables before pushing to a remote repository. Exposed tokens can be abused by anyone who finds them.
+    </Warning>
+  </Step>
+
+  <Step title="Run Agent Wallie">
+    Start the bot:
+
+    ```bash
+    python3 wallie.py
+    ```
+  </Step>
+</Steps>
+
+## What to expect
+
+Once `wallie.py` is running, two things happen concurrently:
+
+- **Telegram polling starts** — Wallie begins listening for commands from your Telegram chat. Open Telegram, find your bot, and send `/start` to confirm it is responding.
+- **Daily schedule is queued** — Wallie schedules `report_news` to fire every day at **12:00 noon**. At that time, it scrapes Hacker News, filters articles by your preferences, generates summaries, and sends each article to your Telegram chat (and optionally to WhatsApp).
+
+The default preference list is:
+
+```python
+preference = ['Computing', 'Artificial Intelligence', 'Mathematics', 'Physics', 'Machine Learning']
+```
+
+You can customise this at any time from Telegram using the `/add` and `/remove` commands. See the [bot commands reference](/reference/commands) for the full list.
+
+<Tip>
+  To keep Wallie running continuously without leaving your machine on, deploy it to a server. See the [Deployment guide](/deployment) to host it on Heroku.
+</Tip>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Configure Telegram" icon="paper-plane" href="/configuration/telegram-bot">
+    Set up your bot token and chat ID
+  </Card>
+  <Card title="Configure WhatsApp" icon="message" href="/configuration/whatsapp-twilio">
+    Enable WhatsApp delivery via Twilio
+  </Card>
+  <Card title="Manage preferences" icon="sliders" href="/configuration/preferences">
+    Customise the topics Wallie monitors
+  </Card>
+  <Card title="Deploy to Heroku" icon="cloud" href="/deployment">
+    Run Wallie 24/7 without your local machine
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

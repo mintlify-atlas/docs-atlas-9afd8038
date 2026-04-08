@@ -1,0 +1,73 @@
+---
+title: "Topic preferences"
+description: "Customize which topics Agent Wallie monitors and reports on"
+---
+
+Agent Wallie filters Hacker News articles by comparing each article's NLP-extracted keywords against your topic preference list. Only articles that match at least one of your topics are included in the daily digest.
+
+## Default topics
+
+When you first start Wallie, the following five topics are active by default (set in `wallie.py`, line 27):
+
+```python wallie.py
+preference = ['Computing', 'Artificial Intelligence', 'Mathematics', 'Physics', 'Machine Learning']
+```
+
+You can add or remove topics at any time using bot commands without restarting Wallie.
+
+## How matching works
+
+The scraper extracts keywords from each article's content using NLP, then checks whether any of your preference topics appear in that keyword set. Matching is case-insensitive:
+
+```python scraper.py
+for buzz_word in self.buzz_words:
+    if buzz_word.lower() in keywords:
+```
+
+This means `"Machine Learning"`, `"machine learning"`, and `"MACHINE LEARNING"` all match the same articles.
+
+## Bot commands
+
+Use these commands in your Telegram chat with Wallie to manage your preferences at runtime:
+
+| Command | Description |
+|---|---|
+| `/add` | Opens a keyboard to select a topic to add to your list |
+| `/remove` | Opens a keyboard to select a topic to remove from your list |
+| `/interests` | Displays your current list of active topics |
+
+## Available topics
+
+The `/add` command presents a keyboard with the following topics. You can add any combination of these to your preference list:
+
+| Column 1 | Column 2 |
+|---|---|
+| Quantum Computing | Artificial Intelligence |
+| Engineering and Robotics | Software Engineering |
+| Space Exploration | Cloud Computing |
+| Machine Learning | Data Science |
+| Cybersecurity | Data Mining |
+| Physics | Google |
+| Flutter | Web Development |
+| Stocks | High Frequency Trading |
+| Python | Competitive Programming |
+
+<Tip>
+  Choose specific topics for a better signal-to-noise ratio. Broad topics like `Computing` match a wide range of articles, which can dilute your digest with content that is only tangentially relevant. Combining a broad topic (e.g. `Artificial Intelligence`) with a narrow one (e.g. `Machine Learning`) tends to produce a more focused feed.
+</Tip>
+
+## Changing the default preferences
+
+To change which topics are active when Wallie starts, edit the `preference` list on line 27 of `wallie.py`:
+
+```python wallie.py
+preference = ['Computing', 'Artificial Intelligence', 'Mathematics', 'Physics', 'Machine Learning']
+```
+
+Replace or extend the list with any topic strings you want active at startup. Topic names are case-insensitive at match time, but should be written consistently in the list for readability. For example, to start with a focus on software and security:
+
+```python wallie.py
+preference = ['Software Engineering', 'Cybersecurity', 'Python', 'Cloud Computing']
+```
+
+Changes to this line take effect the next time you start `wallie.py`. Topics added or removed via `/add` and `/remove` during a running session are stored in memory only — they reset to the `preference` list value on restart.

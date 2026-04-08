@@ -1,0 +1,107 @@
+---
+title: "WhatsApp via Twilio"
+description: "Configure Twilio to receive news updates on WhatsApp alongside Telegram"
+---
+
+WhatsApp delivery is optional. When configured, Agent Wallie sends every news update to both your Telegram chat and a WhatsApp number. Delivery is powered by the Twilio Messaging API using their WhatsApp sandbox.
+
+## How it works
+
+Each time Wallie dispatches a news article, it calls `post_news.whatsapp()` in addition to `bot.send_message()`. The `post_news` module uses the Twilio client (initialized in `wallie.py`) to send the message from Twilio's sandbox number to your personal WhatsApp number.
+
+## Set up the Twilio sandbox
+
+<Steps>
+  <Step title="Create a Twilio account">
+    Sign up at [twilio.com](https://www.twilio.com) if you do not already have an account. The free trial tier is sufficient for personal use.
+  </Step>
+  <Step title="Open the WhatsApp sandbox">
+    Navigate to **Messaging → Try it out → Send a WhatsApp message** in the Twilio Console, or go directly to:
+
+    ```
+    https://www.twilio.com/console/sms/whatsapp/sandbox
+    ```
+  </Step>
+  <Step title="Opt in from your phone">
+    The sandbox page shows a join code (e.g. `join bright-example`). Send that exact phrase as a WhatsApp message to the Twilio sandbox number:
+
+    ```
+    whatsapp:+14155238886
+    ```
+
+    Twilio will reply confirming you have joined the sandbox. You must complete this step before any messages can be delivered to your number.
+  </Step>
+  <Step title="Copy your Twilio credentials">
+    From the [Twilio Console dashboard](https://www.twilio.com/console), copy your **Account SID** and **Auth Token**.
+  </Step>
+  <Step title="Set credentials in wallie.py">
+    Open `wallie.py` and replace the placeholder values on lines 21–22 with your real Account SID and Auth Token:
+
+    ```python wallie.py
+    account_sid = 'YOUR_ACCOUNT_SID_HERE'
+    auth_token = 'YOUR_AUTH_TOKEN_HERE'
+    client = Client(account_sid, auth_token)
+    ```
+  </Step>
+  <Step title="Set your WhatsApp number in post_news.py">
+    Open `post_news.py` and replace the `to_whatsapp_number` value with your own WhatsApp number in E.164 format, prefixed with `whatsapp:`:
+
+    ```python post_news.py
+    to_whatsapp_number = 'whatsapp:+YOUR_NUMBER_HERE'
+    ```
+  </Step>
+</Steps>
+
+## Credentials reference
+
+<ParamField path="account_sid" type="string" required>
+  Your Twilio Account SID. Found on the main page of the Twilio Console. Begins with `AC`.
+</ParamField>
+
+<ParamField path="auth_token" type="string" required>
+  Your Twilio Auth Token. Found next to the Account SID on the Twilio Console dashboard. Keep this value secret.
+</ParamField>
+
+<ParamField path="to_whatsapp_number" type="string" required>
+  Your personal WhatsApp number in E.164 format, prefixed with `whatsapp:`. Example: `whatsapp:+14155550100`. Set in `post_news.py`.
+</ParamField>
+
+## Example configuration
+
+The following is the Twilio credential block as it appears in `wallie.py` (lines 19–23):
+
+```python wallie.py
+# client credentials are read from TWILIO_ACCOUNT_SID and AUTH_TOKEN
+# check your twilio dashboard
+account_sid = 'AC3dfa6f36ecf6720af0773fc83d48dc5d'
+auth_token = 'af318c7d52fafcf2bdf8ba671dea3411'
+client = Client(account_sid, auth_token)
+```
+
+The following is the messaging function in `post_news.py` showing both the sender and recipient numbers (lines 1–13):
+
+```python post_news.py
+# update user on WhatsApp...
+def whatsapp(client, news_update):
+    # this is the Twilio sandbox testing number
+    from_whatsapp_number = 'whatsapp:+14155238886'
+    # replace this number with your own WhatsApp Messaging number
+    to_whatsapp_number = 'whatsapp:+233558478823'
+    try:
+        # check if articles are available for me to read.
+        # send message
+        client.messages.create(from_=from_whatsapp_number, body=news_update, to=to_whatsapp_number)
+        print('Message sent successfully...')
+    except:
+        print('Something went wrong...')
+```
+
+The `from_whatsapp_number` is always the Twilio sandbox number: `whatsapp:+14155238886`. You only need to change `to_whatsapp_number`.
+
+<Note>
+  The Twilio sandbox requires every recipient to opt in by sending the join code to `whatsapp:+14155238886` before messages can be delivered. If you reset your sandbox or add a new recipient, they must repeat the opt-in step.
+</Note>
+
+<Warning>
+  The Twilio WhatsApp sandbox is for development and testing only. Sandbox sessions expire after 72 hours of inactivity, and messages can only be sent to numbers that have explicitly joined the sandbox. For a production deployment — or to message numbers that have not opted in — you must apply for a Twilio WhatsApp sender through the official approval process.
+</Warning>

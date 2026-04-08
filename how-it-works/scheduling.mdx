@@ -1,0 +1,107 @@
+---
+title: 'Scheduling & Background Jobs'
+description: How Agent Wallie runs its news delivery automatically on a daily schedule
+---
+
+Agent Wallie delivers news once a day without any manual trigger. It does this by combining Python's `schedule` library with a background thread so news delivery and interactive Telegram commands can run at the same time.
+
+## Overview
+
+When `wallie.py` starts, it:
+
+1. Registers a daily job with the `schedule` library.
+2. Launches a background thread (via `jobs.py`) that continuously checks for pending jobs.
+3. Hands control of the main thread to `bot.polling`, which keeps Telegram commands responsive.
+
+This means you can send `/add` or `/remove` commands to the bot at any time while scheduled news delivery happens silently in the background.
+
+## The background scheduler — `run_continuously`
+
+All scheduling infrastructure lives in `jobs.py`:
+
+```python
+import threading
+import schedule
+import time
+
+# assign a job
+def run_continuously(interval=1):
+    """Continuously run, while executing pending jobs at each
+    elapsed time interval.
+    @return cease_continuous_run: threading. Event which can
+    be set to cease continuous run. Please note that it is
+    *intended behavior that run_continuously() does not run
+    missed jobs*. For example, if you've registered a job that
+    should run every minute and you set a continuous run
+    interval of one hour then your job won't be run 60 times
+    at each interval but only once.
+    """
+    cease_continuous_run = threading.Event()
+
+    class ScheduleThread(threading.Thread):
+        @classmethod
+        def run(cls):
+            while not cease_continuous_run.is_set():
+                schedule.run_pending()
+                time.sleep(interval)
+
+    continuous_thread = ScheduleThread()
+    continuous_thread.start()
+    return cease_continuous_run
+```
+
+### How `run_continuously` works
+
+| Component               | Description                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `cease_continuous_run`  | A `threading.Event`. Set it to `True` from outside the thread to stop the scheduler cleanly.      |
+| `ScheduleThread`        | A `threading.Thread` subclass whose `run` loop calls `schedule.run_pending()` every `interval` seconds. |
+| `interval=1`            | Default poll interval is 1 second — pending jobs are checked once per second.                     |
+| Return value            | The `cease_continuous_run` event, so the caller can stop the thread if needed.                    |
+
+<Note>
+`run_continuously` intentionally does not run missed jobs. If the check interval were set to, say, one hour, and a job was scheduled for every minute, the job would run only once per hour — not 60 times to catch up. With the default interval of 1 second this is not a concern for daily delivery.
+</Note>
+
+## Scheduling setup in `wallie.py`
+
+The schedule and thread are configured at the bottom of `wallie.py`, just before `bot.polling` takes over the main thread:
+
+```python
+# Start the background thread
+# update user everyday at 12noon...
+schedule.every().day.at("12:00").do(report_news)
+stop_run_continuously = run_continuously()
+
+bot.polling(none_stop=True)
+```
+
+| Line                                                     | What it does                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `schedule.every().day.at("12:00").do(report_news)`       | Registers `report_news` to run every day at 12:00 noon (server local time)       |
+| `run_continuously()`                                     | Starts the background `ScheduleThread` and returns the stop event                |
+| `bot.polling(none_stop=True)`                            | Blocks the main thread, continuously polling Telegram for incoming user messages |
+
+`stop_run_continuously` holds the returned `threading.Event`. Calling `stop_run_continuously.set()` from anywhere in the program will cleanly stop the background scheduling loop.
+
+## Changing the delivery time
+
+To deliver news at a different time, change the time string passed to `.at()`:
+
+```python
+# Deliver at 8:00 AM instead
+schedule.every().day.at("08:00").do(report_news)
+```
+
+The time string must be in `"HH:MM"` 24-hour format and is interpreted in the local time zone of the server running the bot.
+
+## What `report_news` does
+
+When the scheduled time arrives, `report_news` is called by the background thread:
+
+1. Calls `get_all_scraped_info(preference)` to scrape Hacker News and filter by your interests.
+2. Iterates over the matched articles.
+3. Skips any article whose link matches the regex `^item\?id=` — these are Hacker News discussion threads with no external article to summarize.
+4. Formats each article as a Telegram message (title + summary + link) and sends it via `bot.send_message`.
+5. Sends the same update to WhatsApp via `post_news.whatsapp`.
+6. If no articles matched your interests, sends a "No Latest Updates for Today" message to both channels.

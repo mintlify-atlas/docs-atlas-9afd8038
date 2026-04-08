@@ -1,0 +1,94 @@
+---
+title: "Telegram bot setup"
+description: "Configure your Telegram bot token and connect Agent Wallie to your Telegram account"
+---
+
+Agent Wallie uses the Telegram Bot API to send you personalized news updates. You need two credentials to connect: a `bot_token` that identifies your bot, and a `chat_id` that tells Wallie which conversation to send messages to.
+
+## Create a bot with BotFather
+
+<Steps>
+  <Step title="Open BotFather">
+    Search for `@BotFather` in Telegram and open the chat. BotFather is Telegram's official bot for creating and managing bots.
+  </Step>
+  <Step title="Start a new bot">
+    Send the `/newbot` command. BotFather will ask you for a name and a username for your bot.
+
+    - **Name** — the display name shown in contacts (e.g. `Wallie News`)
+    - **Username** — must end in `bot` (e.g. `wallie_news_bot`)
+  </Step>
+  <Step title="Copy your bot token">
+    After choosing a name and username, BotFather replies with a message containing your bot token:
+
+    ```
+    Done! Congratulations on your new bot. You will find it at t.me/wallie_news_bot.
+    Use this token to access the HTTP API:
+    1234567890:AAHp5OgiP0axHOPVR1wHgGmePb9aN2nHsJQ
+    ```
+
+    Copy the token — you will paste it into `wallie.py` in the next step.
+  </Step>
+  <Step title="Find your chat ID">
+    To find your `chat_id`, send any message to your newly created bot, then visit this URL in your browser (replace `<YOUR_BOT_TOKEN>` with the token you just copied):
+
+    ```
+    https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates
+    ```
+
+    Look for the `"id"` field inside the `"chat"` object in the JSON response:
+
+    ```json
+    {
+      "message": {
+        "chat": {
+          "id": 1511414464,
+          "type": "private"
+        }
+      }
+    }
+    ```
+
+    Alternatively, message `@userinfobot` on Telegram — it replies immediately with your numeric chat ID.
+  </Step>
+  <Step title="Set credentials in wallie.py">
+    Open `wallie.py` and replace the placeholder values on lines 15 and 17 with your real token and chat ID:
+
+    ```python wallie.py
+    # bot validation keys
+    bot_token = 'YOUR_BOT_TOKEN_HERE'
+    bot = telebot.TeleBot(token=bot_token)
+    chat_id = 'YOUR_CHAT_ID_HERE'
+    ```
+  </Step>
+</Steps>
+
+## Credentials reference
+
+The following two values are required in `wallie.py`:
+
+<ParamField path="bot_token" type="string" required>
+  The HTTP API token provided by BotFather when you created your bot. Used to authenticate all requests to the Telegram Bot API.
+</ParamField>
+
+<ParamField path="chat_id" type="string" required>
+  The numeric ID of the Telegram chat (your personal conversation with the bot) where Wallie sends news updates. Obtain it via the `getUpdates` API or `@userinfobot`.
+</ParamField>
+
+## Example configuration
+
+The following is the credential block as it appears in `wallie.py` (lines 14–17):
+
+```python wallie.py
+# bot validation keys
+bot_token = '1658967314:AAHp5OgiP0axHOPVR1wHgGmePb9aN2nHsJQ'
+bot = telebot.TeleBot(token=bot_token)
+chat_id = '1511414464'
+```
+
+<Warning>
+  The token and chat ID above are example values from the source repository. Replace them with your own credentials before running Wallie. The example bot token is no longer active.
+</Warning>
+
+<Warning>
+  Never commit your `bot_token` or `chat_id` to a public git repository. Add `wallie.py` to `.gitignore`, or use environment variables to inject credentials at runtime instead of hardcoding them.
+</Warning>

@@ -1,0 +1,140 @@
+---
+title: 'Web Scraping'
+description: How Agent Wallie scrapes Hacker News and filters articles by your interests
+---
+
+Agent Wallie targets [Hacker News](https://news.ycombinator.com/news) as its news source. On each delivery cycle, it fetches the front page, parses every story, extracts keywords from the full article text, and keeps only the stories that match your saved interests.
+
+All of this logic lives in the `Cleanser` class inside `scraper.py`.
+
+## The `Cleanser` class
+
+```python
+class Cleanser:
+    """Scrape the news site and get the relevant updates.."""
+
+    def __init__(self, buzz_words):
+        # get the markup from ['https://yourwebpage.com/']
+        self.url = 'https://news.ycombinator.com/news'
+        self.buzz_words = buzz_words
+        self.articles_final = []
+```
+
+| Attribute         | Description                                                          |
+| ----------------- | -------------------------------------------------------------------- |
+| `url`             | Always `https://news.ycombinator.com/news` — the Hacker News front page |
+| `buzz_words`      | List of interest keywords supplied by the user (e.g. `['Python', 'Machine Learning']`) |
+| `articles_final`  | Accumulates matched articles as the page is scraped                  |
+
+## Fetching and parsing the page — `gather_info`
+
+`gather_info` is the main entry point. It fetches the Hacker News HTML with `requests`, hands it to BeautifulSoup, and walks every story row on the page.
+
+```python
+def gather_info(self):
+    # get recommended articles[title, link, summary] only for user
+    try:
+        # scrape only links and titles of articles present in the url:https://news.ycombinator.com/news
+        # then summarize each article using it's link...
+        r = requests.get(self.url)
+        html_soup = BeautifulSoup(r.text, 'html.parser')
+        for item in html_soup.find_all('tr', class_='athing'):
+            item_a = item.find('a', class_='storylink')
+            item_link = item_a.get('href') if item_a else None
+            item_text = item_a.get_text(strip=True) if item_a else None
+
+            # list of words that occur most frequent in article
+            keywords = self.get_keywords(item_link)
+            for buzz_word in self.buzz_words:
+                # find articles that contains any of buzz_words by iterating through the keywords
+                if buzz_word.lower() in keywords:
+                    print(keywords)
+                    # summarize contents using article_summarizer
+                    summary = summarizer(item_link)
+                    self.articles_final.append(
+                                {'link'  : item_link,
+                                'title'  : item_text,
+                                'summary': summary})
+
+    except requests.exceptions.SSLError:
+        print("Max retries exceeded, Try again later...")
+
+    return self.articles_final
+```
+
+### HTML structure targeted
+
+Hacker News renders each story as a `<tr class="athing">` table row. Inside that row, the story title and URL live in an `<a class="storylink">` element:
+
+- **`item.find('a', class_='storylink').get('href')`** — the external article URL
+- **`item.find('a', class_='storylink').get_text(strip=True)`** — the story headline
+
+### Error handling
+
+If the `requests.get` call raises an `SSLError` (e.g. due to a network issue or certificate problem), the exception is caught and a message is printed. The method returns whatever `articles_final` has accumulated up to that point rather than crashing.
+
+## Extracting keywords — `get_keywords`
+
+Once a link is in hand, `get_keywords` downloads the full article and uses `newspaper3k`'s built-in NLP pipeline to identify the most significant words:
+
+```python
+def get_keywords(self, url):
+    user_agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/50.0.2661.102 Safari/537.36'
+    config = Config()
+    config.browser_user_agent = user_agent
+    paper = Article(url, config=config)
+    try:
+        paper.download()
+        paper.parse()
+        paper.nlp()
+    except:
+        return []
+
+    return paper.keywords
+```
+
+The three-step `newspaper3k` pipeline:
+
+| Step             | What it does                                                              |
+| ---------------- | ------------------------------------------------------------------------- |
+| `paper.download()` | Fetches the article HTML using the configured User-Agent                |
+| `paper.parse()`    | Extracts the article body, title, authors, and publish date             |
+| `paper.nlp()`      | Runs keyword extraction and generates a short summary via TF-IDF        |
+
+`paper.keywords` is a list of lowercase strings — the terms `newspaper3k` considers most representative of the article. If any step raises an exception (e.g. network failure, parse error), the method returns an empty list so the article is silently skipped.
+
+## Filtering by user interests
+
+After keywords are extracted, `gather_info` checks whether any of the user's `buzz_words` appear in the keyword list. The comparison is case-insensitive because `buzz_word.lower()` is compared against the already-lowercase `keywords` list:
+
+```python
+for buzz_word in self.buzz_words:
+    if buzz_word.lower() in keywords:
+        summary = summarizer(item_link)
+        self.articles_final.append(
+            {'link': item_link, 'title': item_text, 'summary': summary})
+```
+
+If a match is found, the article is summarized immediately (see [Article Summarization](/how-it-works/summarization)) and appended to the results.
+
+## Return value
+
+`gather_info` returns a list of dicts. Each dict represents one matched article:
+
+```python
+{
+    'link':    'https://example.com/article',
+    'title':   'Article headline from Hacker News',
+    'summary': 'Extractive summary text...'
+}
+```
+
+| Key       | Type   | Description                                           |
+| --------- | ------ | ----------------------------------------------------- |
+| `link`    | `str`  | The external URL of the article                       |
+| `title`   | `str`  | The story headline as it appears on Hacker News       |
+| `summary` | `str`  | Extractive summary produced by `article_summarizer`   |
+
+<Note>
+Some Hacker News stories are internal discussion threads rather than links to external articles. Their URLs start with `item?id=` (e.g. `item?id=39123456`). These entries pass through the scraper but are filtered out later in `wallie.py` using the regex `^item\?id=` before any message is sent to Telegram or WhatsApp.
+</Note>

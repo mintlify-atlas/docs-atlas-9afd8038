@@ -1,0 +1,165 @@
+---
+title: 'Article Summarization'
+description: How Agent Wallie extracts key sentences from articles using NLP
+---
+
+When a scraped article matches your interests, Agent Wallie fetches the full article and produces a concise summary before sending it to you. The summary is built by the `summarizer` function in `article_summarizer.py`.
+
+## Overview
+
+Agent Wallie uses **frequency-based extractive summarization** — it selects the most important sentences that already exist in the article rather than generating new text. No large language model or external AI API is involved; the algorithm is built entirely on NLTK and standard Python.
+
+<Note>
+Extractive summarization picks sentences directly from the source text and arranges them into a summary. This is different from generative (abstractive) summarization, where a model paraphrases or synthesizes new sentences. Extractive summaries always use the author's own words.
+</Note>
+
+## How it works
+
+<Steps>
+  <Step title="Fetch article HTML">
+    The function accepts a URL and requests the full page HTML using a browser-like User-Agent header to avoid being blocked by simple bot detection.
+
+    ```python
+    def summarizer(vlink):
+        url = vlink
+        num = 10
+        headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/50.0.2661.102 Safari/537.36'}
+        res = requests.get(url, headers=headers)
+    ```
+  </Step>
+
+  <Step title="Extract paragraph text">
+    BeautifulSoup finds every `<p>` element on the page and concatenates their text content into a single string. This focuses the summary on the article body rather than navigation menus or other page chrome.
+
+    ```python
+    soup = BeautifulSoup(res.text, 'html.parser')
+    content = soup.findAll("p")
+    for text in content:
+        summary += text.text
+    ```
+  </Step>
+
+  <Step title="Clean the text">
+    The raw paragraph text is normalized before tokenization. The `clean` function removes citation-style numbers in brackets, lowercases everything, collapses extra whitespace, and strips commas.
+
+    ```python
+    def clean(text):
+        text = re.sub(r"\[[0-9]*\]", " ", text)   # remove [1], [2], etc.
+        text = text.lower()
+        text = re.sub(r'\s+', " ", text)           # normalize whitespace
+        text = re.sub(r",", " ", text)             # remove commas
+        return text
+
+    summary = clean(summary)
+    ```
+  </Step>
+
+  <Step title="Tokenize into sentences and words">
+    NLTK's `sent_tokenize` splits the cleaned text into individual sentences (used for scoring). A second pass with `word_tokenize` splits the text into words (used for frequency counting). Non-alphabetic characters are removed before word tokenization.
+
+    ```python
+    sent_tokens = sent_tokenize(summary)
+    summary = re.sub(r"[^a-zA-z]", " ", summary)
+    word_tokens = word_tokenize(summary)
+    ```
+  </Step>
+
+  <Step title="Remove stopwords">
+    Common English stopwords (from NLTK's built-in list) are excluded before counting word frequencies. Words like "the", "is", and "and" carry no signal about what an article is about.
+
+    ```python
+    word_frequency = {}
+    trade_offs = set(stopwords.words("english"))
+
+    for word in word_tokens:
+        if word not in trade_offs:
+            if word not in word_frequency.keys():
+                word_frequency[word] = 1
+            else:
+                word_frequency[word] += 1
+    ```
+  </Step>
+
+  <Step title="Calculate normalized word frequencies">
+    Each word's count is divided by the highest count found, producing a score between 0 and 1. This normalization prevents very common domain-specific words from dominating solely because the article is long.
+
+    ```python
+    if word_frequency != {}:
+        maximum_frequency = max(word_frequency.values())
+    else:
+        return ''
+
+    for word in word_frequency.keys():
+        word_frequency[word] = (word_frequency[word] / maximum_frequency)
+    ```
+
+    If no words remain after stopword removal (i.e. the article had no usable paragraph text), the function returns an empty string immediately.
+  </Step>
+
+  <Step title="Score sentences">
+    Each sentence is scored by summing the normalized frequencies of the words it contains. Only sentences shorter than 30 words are eligible — this avoids run-on sentences that are hard to read in a Telegram or WhatsApp message.
+
+    ```python
+    sentences_score = {}
+    for sentence in sent_tokens:
+        for word in word_tokenize(sentence):
+            if word in word_frequency.keys():
+                if (len(sentence.split(" "))) < 30:
+                    if sentence not in sentences_score.keys():
+                        sentences_score[sentence] = word_frequency[word]
+                    else:
+                        sentences_score[sentence] += word_frequency[word]
+    ```
+  </Step>
+
+  <Step title="Select the top 10 sentences with a heap queue">
+    `heapq.nlargest` efficiently retrieves the 10 highest-scoring sentences without fully sorting the dict. The value `num = 10` is set at the top of the function and can be changed to adjust summary length.
+
+    ```python
+    summary = heapq.nlargest(num, sentences_score, key=sentences_score.get)
+    ```
+  </Step>
+
+  <Step title="Capitalize and join">
+    Each selected sentence is capitalized, then any leading quotation marks are handled so the first letter inside the quote is also capitalized. The sentences are joined with a single space to form the final summary string.
+
+    ```python
+    template = [clause.capitalize() for clause in summary]
+    temporal_storage = []
+
+    for tmp in template:
+        if '"' in tmp[0]:
+            tmp = tmp.replace('"', '"')
+            tmp = tmp.split('"')
+            tmp[1] = tmp[1].capitalize()
+            tmp = '"'.join(tmp)
+        temporal_storage.append(tmp)
+
+    summary = " ".join(temporal_storage)
+    return summary
+    ```
+  </Step>
+</Steps>
+
+## Function signature and return value
+
+```python
+def summarizer(vlink):
+    ...
+    return summary
+```
+
+| Parameter | Type  | Description                         |
+| --------- | ----- | ----------------------------------- |
+| `vlink`   | `str` | Full URL of the article to summarize |
+
+| Return value | Condition                                                                 |
+| ------------ | ------------------------------------------------------------------------- |
+| `str`        | A string of up to 10 extracted sentences joined by spaces                |
+| `''`         | Empty string when no paragraph text was found or no words passed filtering |
+
+The number of sentences in the summary is controlled by `num = 10` near the top of the function. Increase or decrease this value to make summaries longer or shorter.
+
+<Tip>
+Some articles — paywalled pages, link-only posts, or pages built entirely in JavaScript — contain little or no `<p>` text. For these, `summarizer` returns an empty string `''`. Agent Wallie handles this gracefully: if `summary` is empty or `False`, it sends the article title and link only, without a summary body.
+</Tip>

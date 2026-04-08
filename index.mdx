@@ -1,97 +1,58 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Agent Wallie"
+description: "A Telegram bot that curates personalized tech news from Hacker News and delivers AI-summarized articles directly to you — daily."
 ---
 
-## Setting up
+Agent Wallie monitors [Hacker News](https://news.ycombinator.com/news) for articles matching your interests. Instead of spending time sifting through dozens of posts, Wallie filters, summarizes, and delivers only the articles relevant to your chosen topics — every day at noon, via Telegram and optionally WhatsApp.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get Wallie running on your machine in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Deploy to Heroku" icon="cloud" href="/deployment">
+    Host Wallie online for continuous 24/7 operation
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Bot Commands" icon="terminal" href="/reference/commands">
+    Full reference for all Telegram commands
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="How It Works" icon="gear" href="/how-it-works/scraping">
+    Understand the scraping and summarization pipeline
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What Wallie does
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Scrapes Hacker News">
+    Fetches the latest articles from `news.ycombinator.com` every day at noon
+  </Step>
+  <Step title="Extracts keywords">
+    Uses NLP to identify the key topics each article covers
+  </Step>
+  <Step title="Filters by your preferences">
+    Keeps only articles matching the topics you care about
+  </Step>
+  <Step title="Summarizes content">
+    Generates a concise summary from each article's body text
+  </Step>
+  <Step title="Delivers your digest">
+    Sends title, summary, and link via Telegram (and optionally WhatsApp)
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Key features
 
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Personalized filtering" icon="filter">
+    Choose from 18+ topic categories including AI, Python, Cybersecurity, and Cloud Computing
+  </Card>
+  <Card title="Content summarization" icon="file-lines">
+    NLP-powered summaries highlight the most important sentences from each article
+  </Card>
+  <Card title="Telegram delivery" icon="paper-plane">
+    Receive your daily digest directly in the Telegram app on any device
+  </Card>
+  <Card title="WhatsApp integration" icon="message">
+    Optionally receive updates on WhatsApp via the Twilio sandbox
+  </Card>
+</CardGroup>

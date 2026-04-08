@@ -1,0 +1,71 @@
+---
+title: "Introduction"
+description: "Meet Agent Wallie — a Telegram bot that curates personalized tech news from Hacker News and delivers AI-summarized articles directly to you."
+---
+
+Agent Wallie is a Python-based Telegram bot that automatically monitors [Hacker News](https://news.ycombinator.com/news) for articles that match your interests. Instead of spending time sifting through dozens of posts, Wallie filters, summarizes, and delivers only the articles relevant to your chosen topics — every day at noon.
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get Wallie running on your machine in minutes
+  </Card>
+  <Card title="Deploy to Heroku" icon="cloud" href="/deployment">
+    Host Wallie online so it runs 24/7 without your computer
+  </Card>
+  <Card title="Bot Commands" icon="terminal" href="/reference/commands">
+    Full reference for all Telegram commands
+  </Card>
+  <Card title="How It Works" icon="gear" href="/how-it-works/scraping">
+    Understand the scraping and summarization pipeline
+  </Card>
+</CardGroup>
+
+## What Wallie does
+
+When you start Agent Wallie, it runs a background job that fires every day at 12:00 noon. Here's what happens automatically:
+
+1. **Scrapes Hacker News** — fetches the latest articles from `news.ycombinator.com`
+2. **Extracts keywords** — uses NLP to determine the key topics each article covers
+3. **Filters by your preferences** — keeps only articles matching topics you care about
+4. **Summarizes content** — generates a concise summary from each article's body text
+5. **Delivers your digest** — sends title, summary, and link to you via Telegram (and optionally WhatsApp)
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Personalized filtering" icon="filter">
+    Choose from 18+ topic categories including AI, Python, Cybersecurity, Cloud Computing, and more
+  </Card>
+  <Card title="Content summarization" icon="file-lines">
+    NLP-powered summaries highlight the most important sentences from each article
+  </Card>
+  <Card title="Telegram delivery" icon="paper-plane">
+    Receive your daily digest directly in the Telegram app on any device
+  </Card>
+  <Card title="WhatsApp integration" icon="message">
+    Optionally receive updates on WhatsApp via the Twilio sandbox
+  </Card>
+</CardGroup>
+
+## Project structure
+
+| File | Purpose |
+|------|---------|
+| `wallie.py` | Main bot logic — handles Telegram commands and scheduling |
+| `scraper.py` | Scrapes Hacker News and extracts article keywords |
+| `article_summarizer.py` | Generates NLP-based content summaries |
+| `post_news.py` | Sends WhatsApp messages via Twilio |
+| `jobs.py` | Background scheduler thread management |
+
+## Prerequisites
+
+Before running Agent Wallie, you need:
+
+- Python 3.7 or higher
+- A [Telegram bot token](https://core.telegram.org/bots#botfather) from BotFather
+- A [Twilio account](https://www.twilio.com/) (optional, for WhatsApp delivery)
+- All dependencies from `requirements.txt`
+
+<Note>
+  Agent Wallie is designed to run continuously — either locally or on a hosting platform like Heroku. See the [Deployment guide](/deployment) for hosting options.
+</Note>

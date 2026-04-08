@@ -1,0 +1,242 @@
+---
+title: "Troubleshooting"
+description: "Solutions to common issues when running Agent Wallie."
+---
+
+Use this page to diagnose problems with Agent Wallie. Each section describes a symptom, its likely cause, and the steps to resolve it.
+
+<AccordionGroup>
+
+  <Accordion title="Bot not responding to commands">
+
+    Agent Wallie stops responding when the polling loop is not running, the bot token is wrong, or the bot has been blocked.
+
+    **Check the bot token**
+
+    Open `wallie.py` and confirm the value of `bot_token` matches the token you received from BotFather. Tokens look like:
+
+    ```
+    1234567890:AAHp5OgiP0axHOPVR1wHgGmePb9aN2nHsJQ
+    ```
+
+    If you regenerated the token in BotFather, update `wallie.py` and restart.
+
+    **Confirm `wallie.py` is running**
+
+    The bot only responds while the polling loop at the bottom of `wallie.py` is active:
+
+    ```python
+    bot.polling(none_stop=True)
+    ```
+
+    Run the script and leave it running:
+
+    ```bash
+    python3 wallie.py
+    ```
+
+    **Check whether the bot was blocked**
+
+    If you blocked the bot on Telegram, it cannot send messages to you. Open the bot in the Telegram app, tap **Unblock**, and try again.
+
+  </Accordion>
+
+  <Accordion title="No news articles delivered">
+
+    If your noon delivery arrives as `"No Latest Updates for Today."` or nothing arrives at all, one of the following is likely.
+
+    **Preference list is empty or too narrow**
+
+    Run `/interests` in Telegram to confirm you have at least one topic. If the list is empty, use `/add` to add topics.
+
+    The scraper matches your preferences against NLP keywords extracted from each article. Very specific topics may not match any keywords on a given day. Try broader terms like `Artificial Intelligence` or `Python` alongside more specific ones.
+
+    **Hacker News HTML structure changed**
+
+    `scraper.py` identifies articles using the CSS selectors `tr.athing` and `a.storylink`. If Hacker News updates their markup, these selectors may return nothing. Check the current Hacker News source and update `scraper.py` accordingly:
+
+    ```python
+    # scraper.py — lines to check if articles stop being found
+    for item in html_soup.find_all('tr', class_='athing'):
+        item_a = item.find('a', class_='storylink')
+    ```
+
+    **SSL errors silently swallowed**
+
+    `gather_info()` catches `requests.exceptions.SSLError` and returns whatever was collected before the error, which may be an empty list. Check your terminal output for:
+
+    ```
+    Max retries exceeded, Try again later...
+    ```
+
+    If you see this, see the **SSL error / max retries exceeded** section below.
+
+  </Accordion>
+
+  <Accordion title="SSL error / max retries exceeded">
+
+    When you see this message in the terminal:
+
+    ```
+    Max retries exceeded, Try again later...
+    ```
+
+    This means `requests` could not establish an SSL connection to `https://news.ycombinator.com/news`. The error is caught in `gather_info()` and does not crash the bot, but no articles are collected for that run.
+
+    **What to do**
+
+    This is usually a transient network issue. Wait a few minutes and run the script again. If the problem persists:
+
+    - Check your internet connection and confirm you can reach `https://news.ycombinator.com` in a browser.
+    - If you are behind a corporate proxy or VPN, ensure outbound HTTPS traffic is not being intercepted or blocked.
+    - Verify your system's CA certificates are up to date.
+
+  </Accordion>
+
+  <Accordion title="WhatsApp messages not sending">
+
+    If Telegram delivery works but WhatsApp messages are not received, check the following.
+
+    **Twilio credentials are wrong**
+
+    Open `wallie.py` and verify `account_sid` and `auth_token` match the values on your [Twilio Console](https://www.twilio.com/console) dashboard.
+
+    ```python
+    account_sid = 'AC...'   # starts with AC
+    auth_token  = '...'
+    client = Client(account_sid, auth_token)
+    ```
+
+    **Recipient has not joined the sandbox**
+
+    The Twilio WhatsApp sandbox requires the recipient to opt in before messages can be delivered. From the recipient's WhatsApp, send:
+
+    ```
+    join <your-sandbox-keyword>
+    ```
+
+    to `+14155238886`. You can find your sandbox keyword in the Twilio Console under **Messaging → Try it out → Send a WhatsApp message**.
+
+    **Sandbox session has expired**
+
+    Sandbox sessions expire after 72 hours of inactivity. If the recipient has not received a message in that window, they must re-join by sending the keyword again.
+
+    <Warning>
+      The Twilio sandbox is for development only. For production use, you need a Twilio-approved WhatsApp sender. See the [Twilio WhatsApp documentation](https://www.twilio.com/docs/whatsapp) for details.
+    </Warning>
+
+    **Recipient number is not updated**
+
+    The `to_whatsapp_number` in `post_news.py` is hardcoded. Update it to the recipient's number in E.164 format:
+
+    ```python
+    # post_news.py
+    to_whatsapp_number = 'whatsapp:+1234567890'  # replace with your number
+    ```
+
+  </Accordion>
+
+  <Accordion title="ModuleNotFoundError or ImportError">
+
+    If you see an error like:
+
+    ```
+    ModuleNotFoundError: No module named 'telebot'
+    ```
+
+    The required packages are not installed in your active Python environment.
+
+    **Install dependencies**
+
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+    **Check your virtual environment is activated**
+
+    If you are using a virtual environment (recommended), make sure it is active before running the install or the bot:
+
+    ```bash
+    # Create (first time only)
+    python -m venv venv
+
+    # Activate — macOS / Linux
+    source venv/bin/activate
+
+    # Activate — Windows
+    venv\Scripts\activate
+
+    # Then install
+    pip install -r requirements.txt
+    ```
+
+    The full list of required packages and their pinned versions:
+
+    ```text requirements.txt
+    newspaper3k==0.2.8
+    schedule==1.1.0
+    requests==2.31.0
+    beautifulsoup4==4.9.3
+    nltk==3.5
+    pyTelegramBotAPI==3.7.7
+    twilio==6.57.0
+    ```
+
+  </Accordion>
+
+  <Accordion title="NLTK data not found">
+
+    If `summarizer()` raises an error like:
+
+    ```
+    LookupError: Resource punkt not found.
+    ```
+
+    The required NLTK corpora have not been downloaded. Run the following once in your Python environment:
+
+    ```python
+    import nltk
+    nltk.download('punkt')
+    nltk.download('stopwords')
+    ```
+
+    Or run it from the command line:
+
+    ```bash
+    python -c "import nltk; nltk.download('punkt'); nltk.download('stopwords')"
+    ```
+
+    NLTK downloads the data files to your home directory (`~/nltk_data`). You only need to do this once per machine.
+
+  </Accordion>
+
+  <Accordion title="Empty article summaries">
+
+    If articles are delivered but the body is blank — only the title and link appear — the summarizer could not extract text from the page.
+
+    **Hacker News thread links are skipped automatically**
+
+    Links that start with `item?id=` are Hacker News discussion threads, not external articles. The delivery loop in `wallie.py` explicitly skips them:
+
+    ```python
+    if re.findall(r'^item\?id=', newsletter['link'], flags=re.MULTILINE) != []:
+        continue
+    ```
+
+    These are expected to have no summary.
+
+    **Paywalled or JavaScript-rendered pages**
+
+    `summarizer()` extracts text from `<p>` tags in the static HTML response. Pages that require JavaScript to render their content, or that sit behind a paywall, return no `<p>` text. In this case `summarizer()` returns `''` and the delivery falls back to title + link only.
+
+    **No `<p>` tags in the page**
+
+    Some pages use non-standard markup and have no `<p>` elements. The result is the same — an empty summary and a title-only delivery. This is expected behavior and not an error.
+
+    <Tip>
+      If you consistently see empty summaries for a type of site, consider removing that topic from your preference list using `/remove`, or replacing it with a topic that tends to surface articles from text-heavy sites.
+    </Tip>
+
+  </Accordion>
+
+</AccordionGroup>

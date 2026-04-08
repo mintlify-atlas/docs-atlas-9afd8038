@@ -1,0 +1,219 @@
+---
+title: "Module reference"
+description: "Python module reference for Agent Wallie's internal components."
+---
+
+Agent Wallie is split into five Python modules. This page documents each module's public interface — its classes, functions, parameters, and return values.
+
+## `scraper.py` — `Cleanser`
+
+The `Cleanser` class is the entry point for the news pipeline. It fetches the Hacker News front page, identifies articles that match your topic preferences, and returns structured article data.
+
+### `Cleanser(buzz_words)`
+
+Constructor. Creates a new scraper instance targeting `https://news.ycombinator.com/news`.
+
+<ParamField path="buzz_words" type="string[]" required>
+  A list of topic strings to match against article keywords. These are compared case-insensitively against the keywords extracted by `get_keywords()`. Example: `['Python', 'Machine Learning', 'Cybersecurity']`.
+</ParamField>
+
+```python
+from scraper import Cleanser
+
+feed = Cleanser(['Python', 'Machine Learning'])
+```
+
+---
+
+### `gather_info()`
+
+Scrapes Hacker News, extracts keywords from each article, and filters to those whose keywords overlap with `buzz_words`. For each matched article, it calls `summarizer()` and collects the result.
+
+<ResponseField name="articles" type="object[]">
+  A list of article dicts. Returns an empty list if no articles matched or an SSL error occurred.
+
+  <Expandable title="article object">
+    <ResponseField name="link" type="string">
+      The article URL as extracted from the Hacker News `href` attribute.
+    </ResponseField>
+    <ResponseField name="title" type="string">
+      The article headline as it appears on Hacker News.
+    </ResponseField>
+    <ResponseField name="summary" type="string">
+      The NLP-generated summary from `article_summarizer.summarizer()`. An empty string `''` if the article body could not be extracted.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+```python
+feed = Cleanser(['Python', 'Machine Learning'])
+articles = feed.gather_info()
+
+for article in articles:
+    print(article['title'])
+    print(article['link'])
+    print(article['summary'])
+```
+
+<Note>
+  `gather_info()` catches `requests.exceptions.SSLError` and prints `"Max retries exceeded, Try again later..."` before returning whatever articles were collected up to that point.
+</Note>
+
+---
+
+### `get_keywords(url)`
+
+Downloads the article at `url` using `newspaper3k`, parses the content, and runs NLP keyword extraction.
+
+<ParamField path="url" type="string" required>
+  The full URL of the article to analyse.
+</ParamField>
+
+<ResponseField name="keywords" type="string[]">
+  A list of lowercase keyword strings extracted by `newspaper3k`. Returns an empty list `[]` if the download, parse, or NLP step raises any exception (for example, a network error or an unsupported content type).
+</ResponseField>
+
+```python
+feed = Cleanser([])
+keywords = feed.get_keywords('https://example.com/article')
+# e.g. ['python', 'machine', 'learning', 'data']
+```
+
+<Note>
+  `get_keywords()` sets a desktop `User-Agent` header to avoid bot-detection blocks on article pages.
+</Note>
+
+---
+
+## `article_summarizer.py`
+
+Provides the NLP summarization logic used by `Cleanser.gather_info()`. It fetches article body text, scores sentences by word frequency, and returns the top 10 most informative sentences.
+
+### `summarizer(url)`
+
+Fetches the page at `url`, extracts all `<p>` tag content, and builds a frequency-weighted extractive summary.
+
+<ParamField path="url" type="string" required>
+  The full URL of the article to summarize.
+</ParamField>
+
+<ResponseField name="summary" type="string">
+  A string of up to 10 sentences joined by spaces, selected by word-frequency score. Returns an empty string `''` if the page contains no extractable text (for example, paywalled pages, JavaScript-rendered content, or Hacker News thread links).
+</ResponseField>
+
+**How summarization works:**
+
+1. Fetches the page and extracts all `<p>` tag text.
+2. Calls `clean()` to strip citation brackets, lowercase the text, and normalize whitespace.
+3. Tokenizes into sentences and words using NLTK.
+4. Builds a word-frequency map, excluding English stop words.
+5. Scores each sentence (under 30 words) by the sum of its words' frequency ratios.
+6. Uses `heapq.nlargest` to select the top 10 sentences.
+7. Capitalizes each sentence and joins them into the final summary string.
+
+```python
+from article_summarizer import summarizer
+
+summary = summarizer('https://example.com/article')
+print(summary)
+```
+
+<Warning>
+  `summarizer()` makes a live HTTP request for every call. Articles that require JavaScript rendering or return a non-HTML response will produce an empty summary.
+</Warning>
+
+---
+
+### `clean(text)` _(internal)_
+
+Preprocesses raw text before tokenization.
+
+<ParamField path="text" type="string" required>
+  Raw body text extracted from `<p>` tags.
+</ParamField>
+
+<ResponseField name="cleaned" type="string">
+  The text with citation-style brackets (e.g. `[1]`, `[42]`) replaced by a space, converted to lowercase, commas replaced by spaces, and runs of whitespace collapsed to a single space.
+</ResponseField>
+
+```python
+from article_summarizer import clean
+
+clean("Python[1] is great,  really.")
+# "python is great really."
+```
+
+<Note>
+  `clean()` is an internal helper used by `summarizer()`. You do not need to call it directly.
+</Note>
+
+---
+
+## `post_news.py`
+
+Handles outbound WhatsApp delivery via the Twilio Messaging API.
+
+### `whatsapp(client, news_update)`
+
+Sends `news_update` as a WhatsApp message from the Twilio sandbox number to the configured recipient number.
+
+<ParamField path="client" type="twilio.rest.Client" required>
+  An authenticated `twilio.rest.Client` instance. Create one with your `account_sid` and `auth_token` from the Twilio dashboard.
+</ParamField>
+
+<ParamField path="news_update" type="string" required>
+  The message body to send. Supports WhatsApp formatting — wrap text in `*asterisks*` for bold.
+</ParamField>
+
+<ResponseField name="result" type="None">
+  Returns nothing. Prints `'Message sent successfully...'` on success or `'Something went wrong...'` if the Twilio API call raises an exception.
+</ResponseField>
+
+```python
+from twilio.rest import Client
+import post_news
+
+client = Client('AC...', 'auth_token...')
+post_news.whatsapp(client, "*Breaking*\n\nArticle summary here.\n\nLink: https://example.com")
+```
+
+<Note>
+  The sender is always the Twilio sandbox number `whatsapp:+14155238886`. The recipient (`to_whatsapp_number`) is hardcoded in `post_news.py` and must be updated to your own WhatsApp number before use.
+</Note>
+
+---
+
+## `jobs.py`
+
+Manages the background scheduler thread that triggers the daily news delivery.
+
+### `run_continuously(interval=1)`
+
+Starts a daemon thread that calls `schedule.run_pending()` in a loop, waking every `interval` seconds. The thread runs until the returned `Event` is set.
+
+<ParamField path="interval" type="number" default="1">
+  How often (in seconds) the background thread checks for pending scheduled jobs. Defaults to `1`.
+</ParamField>
+
+<ResponseField name="cease_continuous_run" type="threading.Event">
+  A `threading.Event` object. Call `.set()` on it to stop the background thread cleanly.
+</ResponseField>
+
+```python
+import schedule
+from jobs import run_continuously
+
+def my_job():
+    print("Running job...")
+
+schedule.every().day.at("12:00").do(my_job)
+
+stop_event = run_continuously()
+
+# Later, to stop the background thread:
+stop_event.set()
+```
+
+<Note>
+  Missed jobs are not replayed — if the interval is 1 hour but a job is scheduled every minute, the job runs once per interval check, not 60 times. With the default `interval=1` second, this is not a concern for daily delivery.
+</Note>
